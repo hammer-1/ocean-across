@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         Int       @id @default(autoincrement())
+  email      String    @unique
+  name       String    @default("")
+  avatarUrl  String    @default("") @map("avatar_url")
+  role       String    @default("")
+  isActive   Boolean   @default(true) @map("is_active")
+  isStaff    Boolean   @default(false) @map("is_staff")
+  password   String    @default("")
+  lastLogin  DateTime? @map("last_login")
+  isSuperuser Boolean  @default(false) @map("is_superuser")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  // Social auth link
+  socialAccounts SocialAccount[]
+  sessions       Session[]
+  bookings       Booking[]
+
+  // Token blacklist
+  tokenBlacklist TokenBlacklist[]
+
+  @@map("accounts_user")
+}
+
+model SocialAccount {
+  id        Int    @id @default(autoincrement())
+  provider  String
+  uid       String
+  userId    Int    @map("user_id")
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  extraData String @default("{}") @map("extra_data")
+
+  @@unique([provider, uid])
+  @@map("social_auth_usersocialauth")
+}
+
+model Session {
+  id              Int       @id @default(autoincrement())
+  creatorId       Int       @map("creator_id")
+  creator         User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title           String
+  description     String
+  price           Decimal   @default(0) @db.Decimal(10, 2)
+  datetime        DateTime
+  durationMins    Int       @default(60) @map("duration_mins")
+  capacity        Int       @default(10)
+  spotsRemaining  Int       @map("spots_remaining")
+  thumbnailUrl    String    @default("") @map("thumbnail_url")
+  thumbnail       String    @default("")
+  status          String    @default("published")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  bookings Booking[]
+
+  @@map("sessions_app_session")
+}
+
+model Booking {
+  id        Int      @id @default(autoincrement())
+  sessionId Int      @map("session_id")
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId    Int      @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    String   @default("confirmed")
+  bookedAt  DateTime @default(now()) @map("booked_at")
+
+  @@unique([sessionId, userId])
+  @@map("bookings_booking")
+}
+
+model TokenBlacklist {
+  id        Int      @id @default(autoincrement())
+  jti       String   @unique
+  userId    Int      @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("token_blacklist")
+}
